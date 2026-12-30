@@ -10,6 +10,7 @@ import ListView from './components/views/ListView.vue'
 import TaskDetailDrawer from './components/modals/TaskDetailDrawer.vue'
 import QuickAddModal from './components/modals/QuickAddModal.vue'
 import SyncSettingsModal from './components/modals/SyncSettingsModal.vue'
+import ProjectManagerModal from './components/modals/ProjectManagerModal.vue'
 
 const store = useWorkspaceStore()
 const topBarRef = ref<InstanceType<typeof TopBar> | null>(null)
@@ -29,6 +30,10 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     if (store.isQuickAddOpen) {
       store.isQuickAddOpen = false
+      return
+    }
+    if (store.isProjectModalOpen) {
+      store.isProjectModalOpen = false
       return
     }
     if (store.isSyncModalOpen) {
@@ -97,5 +102,6 @@ onBeforeUnmount(() => {
     <TaskDetailDrawer />
     <QuickAddModal />
     <SyncSettingsModal />
+    <ProjectManagerModal />
   </div>
 </template>

@@ -46,7 +46,7 @@ const activeMobileColMeta = computed(
     <MobileStatusTabs />
 
     <!-- Mobile Single-Column Companion View (< 768px) -->
-    <div class="md:hidden flex-1 overflow-y-auto px-3 pt-3 pb-24 space-y-2.5">
+    <div class="md:hidden flex-1 overflow-y-auto px-3 pt-3 pb-28 space-y-2.5">
       <div class="flex items-center justify-between px-1 mb-1">
         <div>
           <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">

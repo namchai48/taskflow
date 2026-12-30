@@ -12,6 +12,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Plus,
   RefreshCw,
   Settings2,
@@ -21,13 +22,32 @@ import {
   AlertTriangle,
 } from 'lucide-vue-next'
 import { useWorkspaceStore } from '../../stores/workspace'
-import { PROJECT_COLORS } from '../../types/workspace'
+import { PROJECT_COLORS, type Project } from '../../types/workspace'
 
 const store = useWorkspaceStore()
 
 const isAddingProject = ref(false)
 const newProjectName = ref('')
 const newProjectColor = ref(PROJECT_COLORS[0]!)
+
+const editingProjectId = ref<string | null>(null)
+const editProjectName = ref('')
+const editProjectColor = ref(PROJECT_COLORS[0]!)
+
+function startInlineEditProject(project: Project) {
+  editingProjectId.value = project.id
+  editProjectName.value = project.name
+  editProjectColor.value = project.color
+}
+
+function saveInlineEditProject(projectId: string) {
+  if (!editProjectName.value.trim()) return
+  store.updateProject(projectId, {
+    name: editProjectName.value.trim(),
+    color: editProjectColor.value,
+  })
+  editingProjectId.value = null
+}
 
 const openTaskCount = computed(
   () => store.allLivingTasks.filter((t) => !t.archived && t.status !== 'done').length,
@@ -176,14 +196,24 @@ const themeLabel = computed(() => {
         <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
           โปรเจกต์ / หมวดงาน
         </span>
-        <button
-          type="button"
-          class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-          title="เพิ่มโปรเจกต์ใหม่"
-          @click="isAddingProject = !isAddingProject"
-        >
-          <Plus class="w-3.5 h-3.5" />
-        </button>
+        <div class="flex items-center gap-0.5">
+          <button
+            type="button"
+            class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            title="จัดการ / แก้ไขหมวดงานทั้งหมด"
+            @click="store.isProjectModalOpen = true"
+          >
+            <Pencil class="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            title="เพิ่มโปรเจกต์ใหม่"
+            @click="isAddingProject = !isAddingProject"
+          >
+            <Plus class="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
       <!-- Inline Add Project Form -->
@@ -260,35 +290,91 @@ const themeLabel = computed(() => {
         <div
           v-for="project in store.activeProjects"
           :key="project.id"
-          class="group flex items-center rounded-lg transition-colors"
-          :class="
-            store.selectedProjectId === project.id
-              ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
-              : 'text-slate-600 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/50'
-          "
         >
-          <button
-            type="button"
-            class="flex-1 flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium min-w-0"
-            @click="store.selectedProjectId = project.id"
+          <form
+            v-if="editingProjectId === project.id"
+            class="my-1 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-indigo-300 dark:border-indigo-500/50 space-y-2"
+            @submit.prevent="saveInlineEditProject(project.id)"
           >
-            <span
-              class="w-2.5 h-2.5 rounded-full shrink-0"
-              :style="{ backgroundColor: project.color }"
+            <input
+              v-model="editProjectName"
+              type="text"
+              placeholder="ชื่อโปรเจกต์..."
+              class="w-full text-xs px-2.5 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              autofocus
             />
-            <span class="flex-1 text-left truncate">{{ project.name }}</span>
-            <span class="text-[11px] text-slate-400 group-hover:hidden">
-              {{ countProjectTasks(project.id) }}
-            </span>
-          </button>
-          <button
-            type="button"
-            class="hidden group-hover:flex p-1 mr-1 rounded text-slate-400 hover:text-rose-600"
-            title="ลบโปรเจกต์"
-            @click.stop="store.deleteProject(project.id)"
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button
+                v-for="color in PROJECT_COLORS"
+                :key="color"
+                type="button"
+                class="w-4 h-4 rounded-full transition-transform"
+                :class="
+                  editProjectColor === color
+                    ? 'ring-2 ring-offset-1 ring-slate-400 dark:ring-offset-slate-900 scale-110'
+                    : 'opacity-75 hover:opacity-100'
+                "
+                :style="{ backgroundColor: color }"
+                @click="editProjectColor = color"
+              />
+            </div>
+            <div class="flex justify-end gap-1.5 pt-0.5">
+              <button
+                type="button"
+                class="text-xs px-2 py-1 rounded text-slate-500 hover:bg-slate-200/60 dark:hover:bg-slate-700"
+                @click="editingProjectId = null"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                class="text-xs px-2.5 py-1 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-500"
+              >
+                บันทึก
+              </button>
+            </div>
+          </form>
+
+          <div
+            v-else
+            class="group flex items-center rounded-lg transition-colors"
+            :class="
+              store.selectedProjectId === project.id
+                ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
+                : 'text-slate-600 hover:bg-slate-100/70 dark:text-slate-400 dark:hover:bg-slate-800/50'
+            "
           >
-            <Trash2 class="w-3 h-3" />
-          </button>
+            <button
+              type="button"
+              class="flex-1 flex items-center gap-2.5 px-2.5 py-1.5 text-xs font-medium min-w-0"
+              @click="store.selectedProjectId = project.id"
+            >
+              <span
+                class="w-2.5 h-2.5 rounded-full shrink-0"
+                :style="{ backgroundColor: project.color }"
+              />
+              <span class="flex-1 text-left truncate">{{ project.name }}</span>
+              <span class="text-[11px] text-slate-400 group-hover:hidden">
+                {{ countProjectTasks(project.id) }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="hidden group-hover:flex p-1 rounded text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+              title="แก้ไขชื่อและสีโปรเจกต์"
+              @click.stop="startInlineEditProject(project)"
+            >
+              <Pencil class="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              class="hidden group-hover:flex p-1 mr-1 rounded text-slate-400 hover:text-rose-600"
+              title="ลบโปรเจกต์"
+              @click.stop="store.deleteProject(project.id)"
+            >
+              <Trash2 class="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

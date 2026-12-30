@@ -315,7 +315,7 @@ async function handleImportFile(event: Event) {
                 type="checkbox"
                 class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
-              <span>ซิงก์ขึ้น GitHub อัตโนมัติเมื่อมีการแก้ไขงาน (หน่วงเวลา 2.5 วินาที)</span>
+              <span>ซิงก์ขึ้น GitHub อัตโนมัติหลังจากหยุดใช้งาน 5 วินาที</span>
             </label>
 
             <div class="flex items-center justify-between gap-2 pt-2">

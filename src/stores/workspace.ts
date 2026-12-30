@@ -20,6 +20,7 @@ import {
   parseQuickCapture,
 } from '../lib/dateUtils'
 import {
+  clonePlain,
   loadGitHubConfig,
   loadLastSyncedAt,
   loadLocalWorkspace,
@@ -33,7 +34,7 @@ import {
   type ThemePreference,
 } from '../lib/db'
 import { compareOrderKeys, generateKeyBetween, generateSequentialKeys } from '../lib/ordering'
-import { fetchRemoteWorkspace, performGitHubSync } from '../lib/githubSync'
+import { fetchRemoteWorkspace, mergeWorkspaces, performGitHubSync } from '../lib/githubSync'
 
 function createStarterWorkspace(): WorkspaceData {
   const seedTime = '2026-01-01T00:00:00.000Z'
@@ -188,6 +189,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const isQuickAddOpen = ref(false)
   const quickAddDefaultStatus = ref<TaskStatus>('inbox')
   const isSyncModalOpen = ref(false)
+  const isProjectModalOpen = ref(false)
   const isSidebarCollapsed = ref(false)
   const theme = ref<ThemePreference>('system')
 
@@ -198,9 +200,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const lastSyncedAt = ref<string | null>(null)
   const remoteSha = ref<string | null>(null)
 
+  const AUTO_SYNC_IDLE_MS = 5000
+  const VISIBILITY_SYNC_COOLDOWN_MS = 15000
+
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let isSyncInFlight = false
   let pendingSyncAfterFlight = false
+  let mutationRevision = 0
+  let lastUserActionAt = 0
 
   // Theme management
   function applyTheme(pref: ThemePreference) {
@@ -386,8 +393,23 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     lastUpdatedAt.value = ws.lastUpdatedAt
   }
 
+  function scheduleAutoSync() {
+    if (!githubConfig.value?.autoSync) return
+    if (debounceTimer) clearTimeout(debounceTimer)
+
+    const elapsed = Date.now() - lastUserActionAt
+    const waitMs = Math.max(500, AUTO_SYNC_IDLE_MS - elapsed)
+
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null
+      void syncNow()
+    }, waitMs)
+  }
+
   async function persistAndScheduleSync() {
-    lastUpdatedAt.value = new Date().toISOString()
+    mutationRevision += 1
+    lastUserActionAt = Date.now()
+    lastUpdatedAt.value = new Date(lastUserActionAt).toISOString()
     await saveLocalWorkspace(getSnapshot())
 
     if (!githubConfig.value) {
@@ -400,16 +422,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       return
     }
 
+    syncState.value = 'pending'
     if (!githubConfig.value.autoSync) {
-      syncState.value = 'pending'
       return
     }
 
-    syncState.value = 'pending'
-    if (debounceTimer) clearTimeout(debounceTimer)
-    debounceTimer = setTimeout(() => {
-      void syncNow()
-    }, 2500)
+    scheduleAutoSync()
   }
 
   async function syncNow(forcePush = false): Promise<boolean> {
@@ -421,49 +439,80 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       syncState.value = 'offline'
       return false
     }
-    if (debounceTimer) {
-      clearTimeout(debounceTimer)
-      debounceTimer = null
-    }
 
     if (isSyncInFlight) {
       pendingSyncAfterFlight = true
       return false
     }
 
+    if (debounceTimer) {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+    }
+
     isSyncInFlight = true
     syncState.value = 'syncing'
     syncError.value = null
 
-    try {
-      const currentSnapshot = getSnapshot()
+    const revisionAtStart = mutationRevision
+    const snapshotAtStart = clonePlain(getSnapshot())
 
+    try {
       // If this device still only has the untouched starter template, pull remote cleanly first
-      if (isUntouchedStarterWorkspace(currentSnapshot) && !forcePush) {
+      if (isUntouchedStarterWorkspace(snapshotAtStart) && !forcePush) {
         const remote = await fetchRemoteWorkspace(githubConfig.value)
         if (remote.exists && remote.data) {
-          applyWorkspaceSnapshot(remote.data)
-          await saveLocalWorkspace(remote.data)
+          if (mutationRevision === revisionAtStart) {
+            applyWorkspaceSnapshot(remote.data)
+            await saveLocalWorkspace(remote.data)
+          } else {
+            const reconciled = mergeWorkspaces(getSnapshot(), remote.data)
+            applyWorkspaceSnapshot(reconciled.merged)
+            await saveLocalWorkspace(reconciled.merged)
+          }
           remoteSha.value = remote.sha
           await saveRemoteSha(remote.sha)
           const nowIso = new Date().toISOString()
           lastSyncedAt.value = nowIso
           await saveLastSyncedAt(nowIso)
-          syncState.value = 'synced'
+          syncState.value = mutationRevision === revisionAtStart ? 'synced' : 'pending'
+          if (mutationRevision !== revisionAtStart) {
+            scheduleAutoSync()
+          }
           return true
         }
       }
 
-      const result = await performGitHubSync(githubConfig.value, currentSnapshot, forcePush)
-      applyWorkspaceSnapshot(result.workspace)
-      await saveLocalWorkspace(result.workspace)
+      const result = await performGitHubSync(githubConfig.value, snapshotAtStart, forcePush)
       remoteSha.value = result.sha
       await saveRemoteSha(result.sha)
 
-      const nowIso = new Date().toISOString()
-      lastSyncedAt.value = nowIso
-      await saveLastSyncedAt(nowIso)
-      syncState.value = 'synced'
+      const hasNewLocalEditsDuringFlight = mutationRevision !== revisionAtStart
+
+      if (!hasNewLocalEditsDuringFlight) {
+        if (result.pulledChanges) {
+          applyWorkspaceSnapshot(result.workspace)
+          await saveLocalWorkspace(result.workspace)
+        }
+        const nowIso = new Date().toISOString()
+        lastSyncedAt.value = nowIso
+        await saveLastSyncedAt(nowIso)
+        syncState.value = 'synced'
+      } else {
+        if (result.pulledChanges) {
+          const reconciled = mergeWorkspaces(getSnapshot(), result.workspace)
+          if (reconciled.localUpdatedFromRemote) {
+            applyWorkspaceSnapshot(reconciled.merged)
+            await saveLocalWorkspace(reconciled.merged)
+          }
+        }
+        const nowIso = new Date().toISOString()
+        lastSyncedAt.value = nowIso
+        await saveLastSyncedAt(nowIso)
+        syncState.value = 'pending'
+        scheduleAutoSync()
+      }
+
       return true
     } catch (err) {
       syncState.value = 'error'
@@ -473,7 +522,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       isSyncInFlight = false
       if (pendingSyncAfterFlight) {
         pendingSyncAfterFlight = false
-        void syncNow()
+        if (Date.now() - lastUserActionAt < AUTO_SYNC_IDLE_MS && githubConfig.value?.autoSync) {
+          scheduleAutoSync()
+        } else {
+          void syncNow()
+        }
       }
     }
   }
@@ -517,9 +570,17 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       }
     })
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && githubConfig.value && navigator.onLine) {
-        void syncNow()
+      if (document.visibilityState !== 'visible' || !githubConfig.value || !navigator.onLine) {
+        return
       }
+      if (debounceTimer || Date.now() - lastUserActionAt < AUTO_SYNC_IDLE_MS) {
+        return
+      }
+      const lastSyncMs = lastSyncedAt.value ? Date.parse(lastSyncedAt.value) : 0
+      if (lastSyncMs && Date.now() - lastSyncMs < VISIBILITY_SYNC_COOLDOWN_MS) {
+        return
+      }
+      void syncNow()
     })
   }
 
@@ -597,7 +658,24 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function updateProject(projectId: string, patch: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) {
     const target = projects.value.find((p) => p.id === projectId)
     if (!target) return
-    Object.assign(target, patch, { updatedAt: new Date().toISOString() })
+    const normalizedPatch = {
+      ...patch,
+      ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+    }
+    Object.assign(target, normalizedPatch, { updatedAt: new Date().toISOString() })
+    void persistAndScheduleSync()
+  }
+
+  function reorderProjects(newOrderedProjects: Project[]) {
+    const keys = generateSequentialKeys(newOrderedProjects.length)
+    const now = new Date().toISOString()
+    newOrderedProjects.forEach((item, idx) => {
+      const target = projects.value.find((p) => p.id === item.id)
+      if (target && target.sortOrder !== keys[idx]) {
+        target.sortOrder = keys[idx]!
+        target.updatedAt = now
+      }
+    })
     void persistAndScheduleSync()
   }
 
@@ -938,6 +1016,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isQuickAddOpen,
     quickAddDefaultStatus,
     isSyncModalOpen,
+    isProjectModalOpen,
     isSidebarCollapsed,
     theme,
     githubConfig,
@@ -966,6 +1045,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     disconnectGitHub,
     addProject,
     updateProject,
+    reorderProjects,
     deleteProject,
     addTag,
     ensureTagByName,

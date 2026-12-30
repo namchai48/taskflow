@@ -189,9 +189,18 @@ onBeforeUnmount(() => {
             </div>
 
             <div>
-              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                โปรเจกต์
-              </label>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  โปรเจกต์
+                </label>
+                <button
+                  type="button"
+                  class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                  @click="store.isProjectModalOpen = true"
+                >
+                  จัดการหมวดงาน
+                </button>
+              </div>
               <select
                 :value="task.projectId ?? ''"
                 class="w-full text-xs px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500"

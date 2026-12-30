@@ -7,6 +7,7 @@ import {
   Clock,
   CloudOff,
   FilterX,
+  FolderKanban,
   Kanban,
   Loader2,
   Moon,
@@ -160,6 +161,16 @@ function togglePriorityFilter(level: PriorityLevel) {
             เลยกำหนด {{ store.workloadSummary.overdueCount }}
           </span>
         </div>
+
+        <!-- Mobile Project Manager Button -->
+        <button
+          type="button"
+          class="md:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+          title="จัดการโปรเจกต์ / หมวดงาน"
+          @click="store.isProjectModalOpen = true"
+        >
+          <FolderKanban class="w-4 h-4" />
+        </button>
 
         <!-- Mobile Theme Switcher Button -->
         <button

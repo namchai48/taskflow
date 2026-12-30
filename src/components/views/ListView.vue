@@ -38,7 +38,7 @@ function statusLabel(status: TaskStatus): string {
 </script>
 
 <template>
-  <div class="flex-1 overflow-y-auto px-4 md:px-6 py-4 pb-24 md:pb-8">
+  <div class="flex-1 overflow-y-auto px-4 md:px-6 py-4 pb-28 md:pb-8">
     <div class="max-w-6xl mx-auto space-y-3">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2">
