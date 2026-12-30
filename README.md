@@ -3,7 +3,7 @@
 แอปพลิเคชันจัดการงาน จัดลำดับความสำคัญ และวางแผนการทำงานส่วนบุคคล (Single-User) แบบ **Local-First PWA** พัฒนาด้วย **Vue 3 + Pinia + Tailwind CSS** โฮสต์ฟรีผ่าน **GitHub Pages** และซิงก์ข้อมูลข้ามคอมพิวเตอร์/มือถือผ่าน **Private GitHub Repository**
 
 ## จุดเด่น
-- **Desktop-First Kanban Board:** ลากการ์ดข้ามคอลัมน์ (`Inbox`, `Todo`, `In Progress`, `Blocked`, `Done`) และจัดลำดับบน-ล่างแบบ Fractional Indexing
+- **Desktop-First Kanban Board:** ลากการ์ดข้ามคอลัมน์ (`Inbox`, `Todo`, `In Progress`, `Done`, `Blocked`) และจัดลำดับบน-ล่างแบบ Fractional Indexing
 - **Mobile Companion UI:** สลับเป็นแท็บคอลัมน์ด้านบนอัตโนมัติบนหน้าจอมือถือ เปลี่ยนสถานะงานได้ในแตะเดียวโดยไม่ต้องลากข้ามจอเล็ก
 - **Today Focus & Workload Budget:** แยก *วันลงมือทำ (`scheduledDate`)* ออกจาก *กำหนดส่งจริง (`dueDate`)* พร้อมคำนวณเวลารวมของงานวันนี้เทียบกับงบเวลาโฟกัส 6 ชม./วัน
 - **Quick Capture Syntax:** กดปุ่ม `N` แล้วพิมพ์สูตรลัด เช่น `สรุปแผนไตรมาส !p1 @พรุ่งนี้ ~45m #งานด่วน`

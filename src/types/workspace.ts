@@ -110,20 +110,20 @@ export const KANBAN_COLUMNS: KanbanColumnMeta[] = [
     badgeClass: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
   },
   {
-    id: 'blocked',
-    label: 'Blocked',
-    shortLabel: 'Blocked',
-    subtitle: 'ติดปัญหา / รอข้อมูล',
-    dotClass: 'bg-amber-500',
-    badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
-  },
-  {
     id: 'done',
     label: 'Done',
     shortLabel: 'Done',
     subtitle: 'เสร็จสมบูรณ์แล้ว',
     dotClass: 'bg-emerald-500',
     badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+  },
+  {
+    id: 'blocked',
+    label: 'Blocked',
+    shortLabel: 'Blocked',
+    subtitle: 'ติดปัญหา / รอข้อมูล',
+    dotClass: 'bg-amber-500',
+    badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
   },
 ]
 
