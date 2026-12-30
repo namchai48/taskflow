@@ -9,9 +9,12 @@ import {
   FilterX,
   Kanban,
   Loader2,
+  Moon,
   Plus,
   RefreshCw,
   Search,
+  Sun,
+  SunMoon,
   X,
 } from 'lucide-vue-next'
 import { useWorkspaceStore } from '../../stores/workspace'
@@ -157,6 +160,18 @@ function togglePriorityFilter(level: PriorityLevel) {
             เลยกำหนด {{ store.workloadSummary.overdueCount }}
           </span>
         </div>
+
+        <!-- Mobile Theme Switcher Button -->
+        <button
+          type="button"
+          class="md:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+          :title="store.theme === 'dark' ? 'โหมดมืด' : store.theme === 'light' ? 'โหมดสว่าง' : 'ธีมตามระบบ'"
+          @click="store.cycleTheme()"
+        >
+          <Moon v-if="store.theme === 'dark'" class="w-4 h-4 text-indigo-400" />
+          <Sun v-else-if="store.theme === 'light'" class="w-4 h-4 text-amber-500" />
+          <SunMoon v-else class="w-4 h-4 text-slate-500 dark:text-slate-300" />
+        </button>
 
         <!-- Mobile Sync Status Button -->
         <button

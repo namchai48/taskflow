@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Archive,
   Calendar,
@@ -16,13 +16,27 @@ import {
   KANBAN_COLUMNS,
   PRIORITY_MAP,
   type PriorityLevel,
+  type Task,
   type TaskStatus,
 } from '../../types/workspace'
 import { useWorkspaceStore } from '../../stores/workspace'
 import { addDaysISO, getLocalTodayISO } from '../../lib/dateUtils'
 
 const store = useWorkspaceStore()
-const task = computed(() => store.activeTask)
+const liveTask = computed(() => store.activeTask)
+const isOpen = computed(() => Boolean(liveTask.value))
+
+// Keep last non-null task reference so leave animation renders smoothly without null flicker
+const task = ref<Task | null>(null)
+watch(
+  liveTask,
+  (val) => {
+    if (val) {
+      task.value = val
+    }
+  },
+  { immediate: true },
+)
 
 const newSubtaskTitle = ref('')
 const newTagInput = ref('')
@@ -70,16 +84,35 @@ function handleDelete() {
   if (!task.value) return
   store.deleteTask(task.value.id)
 }
+
+function handleDocumentMouseDown(event: MouseEvent) {
+  if (!isOpen.value) return
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('.drawer-panel') || target.closest('[data-task-card]')) {
+    return
+  }
+  store.activeTaskId = null
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', handleDocumentMouseDown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleDocumentMouseDown)
+})
 </script>
 
 <template>
   <Teleport to="body">
-    <div
-      v-if="task"
-      class="fixed inset-0 z-40 flex justify-end bg-slate-950/35 backdrop-blur-[1px]"
-      @click.self="store.activeTaskId = null"
-    >
-      <aside class="w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+    <Transition name="drawer">
+      <div
+        v-if="isOpen && task"
+        class="fixed inset-0 z-40 flex justify-end bg-slate-950/35 backdrop-blur-[1px] md:bg-transparent md:backdrop-blur-none md:pointer-events-none"
+        @click.self="store.activeTaskId = null"
+      >
+        <aside class="drawer-panel pointer-events-auto w-full max-w-lg bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
         <!-- Drawer Header -->
         <header class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2">
@@ -118,7 +151,8 @@ function handleDelete() {
         </header>
 
         <!-- Drawer Scrollable Body -->
-        <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <Transition name="drawer-content" mode="out-in">
+          <div :key="task.id" class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           <!-- Title -->
           <div>
             <input
@@ -382,10 +416,11 @@ function handleDelete() {
               </button>
             </form>
           </div>
-        </div>
+          </div>
+        </Transition>
 
         <!-- Drawer Footer -->
-        <footer class="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0">
+        <footer class="px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0">
           <button
             type="button"
             class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
@@ -405,6 +440,7 @@ function handleDelete() {
           </button>
         </footer>
       </aside>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>

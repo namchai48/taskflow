@@ -89,8 +89,10 @@ function statusLabel(status: TaskStatus): string {
               <tr
                 v-for="task in sortedList"
                 :key="task.id"
+                data-task-card
                 class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors"
-                @click="store.activeTaskId = task.id"
+                :class="{ 'bg-indigo-50/60 dark:bg-indigo-950/30': store.activeTaskId === task.id }"
+                @click="store.activeTaskId = store.activeTaskId === task.id ? null : task.id"
               >
                 <td class="py-2.5 pl-4 pr-2" @click.stop>
                   <button

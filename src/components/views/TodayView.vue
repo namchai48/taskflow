@@ -169,8 +169,9 @@ function scheduleForToday(taskId: string) {
             >
               <button
                 type="button"
+                data-task-card
                 class="min-w-0 flex-1 text-left"
-                @click="store.activeTaskId = item.id"
+                @click="store.activeTaskId = store.activeTaskId === item.id ? null : item.id"
               >
                 <div class="flex items-center gap-1.5">
                   <span class="text-[10px] font-bold text-slate-500">P{{ item.priority }}</span>

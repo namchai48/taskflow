@@ -209,6 +209,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
     const shouldBeDark = pref === 'dark' || (pref === 'system' && prefersDark)
     document.documentElement.classList.toggle('dark', shouldBeDark)
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]')
+    if (metaTheme) {
+      metaTheme.setAttribute('content', shouldBeDark ? '#0f172a' : '#ffffff')
+    }
   }
 
   function cycleTheme() {

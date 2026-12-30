@@ -64,12 +64,16 @@ function handleMobileStatusChange(event: Event) {
 
 <template>
   <article
+    data-task-card
     class="group relative rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-l-4 p-3 shadow-2xs hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all cursor-pointer select-none"
     :class="[
       priorityInfo.borderClass,
       task.status === 'done' ? 'opacity-70' : '',
+      store.activeTaskId === task.id
+        ? 'ring-2 ring-indigo-500/80 border-indigo-400 dark:border-indigo-500 shadow-md'
+        : '',
     ]"
-    @click="store.activeTaskId = task.id"
+    @click="store.activeTaskId = store.activeTaskId === task.id ? null : task.id"
   >
     <!-- Top Row: Checkbox + Priority + Project + Pin -->
     <div class="flex items-center justify-between gap-2 mb-1.5">
